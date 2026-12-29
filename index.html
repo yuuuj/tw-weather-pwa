@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#0f1722">
+  <meta name="color-scheme" content="dark">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="臺灣天氣">
+  <meta name="description" content="專為 Android 手機單手瀏覽設計的台灣極簡天氣與空氣品質預報 PWA，串接中央氣象署與環境部官方開放資料。">
+  <title>臺灣極簡天氣</title>
+
+  <link rel="manifest" href="./manifest.json">
+  <link rel="icon" type="image/svg+xml" href="./icons/favicon.svg">
+  <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=Noto+Sans+TC:wght@400;500;600&display=swap" rel="stylesheet">
+
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <div class="app-shell">
+    <!-- 頂部單手操作列：搜尋框 + GPS + 重新整理 + 設定 -->
+    <header class="top-bar">
+      <div class="search-wrap">
+        <svg class="search-icon" viewBox="0 0 24 24" aria-hidden="true">
+          <circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="1.8"/>
+          <path d="m20 20-3.8-3.8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+        </svg>
+        <input
+          id="search-input"
+          class="search-input"
+          type="search"
+          inputmode="search"
+          autocomplete="off"
+          enterkeyhint="search"
+          placeholder="搜尋台灣縣市 / 鄉鎮"
+          aria-label="搜尋台灣其他地區天氣"
+        >
+        <button id="search-clear" class="search-clear" type="button" aria-label="清除搜尋" hidden>
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M18 6 6 18M6 6l12 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+          </svg>
+        </button>
+        <ul id="search-results" class="search-results" role="listbox" hidden></ul>
+      </div>
+
+      <button id="btn-gps" class="icon-btn" type="button" aria-label="回到目前位置" title="目前位置">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <circle cx="12" cy="12" r="4" fill="none" stroke="currentColor" stroke-width="1.8"/>
+          <circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="1.6"/>
+          <path d="M12 2v2M12 20v2M2 12h2M20 12h2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+        </svg>
+      </button>
+
+      <button id="btn-refresh" class="icon-btn" type="button" aria-label="手動重新整理" title="重新整理">
+        <svg class="refresh-svg" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M20 11a8 8 0 1 0 2 5.3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+          <path d="M20 4v7h-7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </button>
+
+      <button id="btn-settings" class="icon-btn" type="button" aria-label="設定 API 金鑰" title="設定">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" stroke-width="1.8"/>
+          <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.01a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/>
+        </svg>
+      </button>
+    </header>
+
+    <!-- 精簡狀態/錯誤提示條 -->
+    <div id="status-banner" class="status-banner" role="status" aria-live="polite" hidden></div>
+
+    <!-- 主內容區 -->
+    <main id="main-content" class="main-content">
+      <!-- 未設定金鑰引導卡片 -->
+      <section id="view-setup" class="state-card" hidden>
+        <div class="state-glyph" aria-hidden="true">
+          <svg viewBox="0 0 48 48">
+            <rect x="11" y="21" width="26" height="18" rx="4" fill="none" stroke="currentColor" stroke-width="2.2"/>
+            <path d="M17 21v-5a7 7 0 0 1 14 0v5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>
+            <circle cx="24" cy="30" r="2.5" fill="currentColor"/>
+          </svg>
+        </div>
+        <h1 class="state-title">尚未設定 API 金鑰</h1>
+        <p class="state-desc">輸入 CWA 與 MOENV 金鑰後即可開始。<br>金鑰僅儲存在您的手機瀏覽器。</p>
+        <button id="btn-go-settings" class="primary-btn" type="button">前往設定</button>
+      </section>
+
+      <!-- 無快取且定位失敗時的搜尋引導 -->
+      <section id="view-empty" class="state-card" hidden>
+        <div class="state-glyph" aria-hidden="true">
+          <svg viewBox="0 0 48 48">
+            <circle cx="22" cy="22" r="11" fill="none" stroke="currentColor" stroke-width="2.2"/>
+            <path d="m37 37-6.8-6.8" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>
+          </svg>
+        </div>
+        <h1 class="state-title">選擇查詢地區</h1>
+        <p class="state-desc">無法取得定位，請於上方輸入台灣縣市或鄉鎮。</p>
+      </section>
+
+      <!-- 載入中骨架 -->
+      <section id="view-loading" class="loading-view" hidden>
+        <div class="skel skel-title"></div>
+        <div class="skel skel-hero"></div>
+        <div class="skel skel-grid"></div>
+        <div class="skel skel-bar"></div>
+      </section>
+
+      <!-- 天氣主畫面 -->
+      <section id="view-weather" hidden>
+        <!-- 地點標頭 -->
+        <div class="location-bar">
+          <div class="location-primary">
+            <h1 id="loc-name" class="loc-name">--</h1>
+            <span id="loc-badge" class="loc-badge" hidden></span>
+          </div>
+          <div id="loc-meta" class="loc-meta">--</div>
+        </div>
+
+        <!-- 分頁 1：現在（即時） -->
+        <div id="panel-now" class="tab-panel">
+          <!-- 實際氣溫 & 體感溫度：完全等大並排 -->
+          <div class="hero-card">
+            <div class="temp-pair">
+              <div class="temp-col">
+                <span class="temp-label">實際氣溫</span>
+                <div class="temp-value-wrap">
+                  <span id="now-temp" class="temp-value">--</span><span class="temp-unit">°</span>
+                </div>
+              </div>
+              <div class="temp-divider" aria-hidden="true"></div>
+              <div class="temp-col">
+                <span class="temp-label">體感溫度</span>
+                <div class="temp-value-wrap">
+                  <span id="now-at" class="temp-value">--</span><span class="temp-unit">°</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="condition-row">
+              <span id="now-wx-icon" class="wx-icon" aria-hidden="true"></span>
+              <span id="now-wx-text" class="wx-text">--</span>
+            </div>
+          </div>
+
+          <!-- 2x2 核心數值格 -->
+          <div class="metrics-grid">
+            <div class="metric-cell">
+              <span class="metric-label">降雨機率</span>
+              <div class="metric-val-row">
+                <span id="now-pop" class="metric-value">--</span>
+                <span class="metric-unit">%</span>
+              </div>
+            </div>
+
+            <div class="metric-cell">
+              <span class="metric-label">風速</span>
+              <div class="metric-val-row">
+                <span id="now-wind" class="metric-value">--</span>
+              </div>
+            </div>
+
+            <div class="metric-cell">
+              <span class="metric-label">
+                AQI
+                <span id="now-aqi-site" class="metric-sub"></span>
+              </span>
+              <div class="metric-val-row">
+                <span id="now-aqi-dot" class="status-dot" aria-hidden="true"></span>
+                <span id="now-aqi" class="metric-value">--</span>
+              </div>
+            </div>
+
+            <div class="metric-cell">
+              <span class="metric-label">
+                紫外線 UV
+                <span id="now-uv-tag" class="metric-sub"></span>
+              </span>
+              <div class="metric-val-row">
+                <span id="now-uv-dot" class="status-dot" aria-hidden="true"></span>
+                <span id="now-uv" class="metric-value">--</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- 日出 / 日落 -->
+          <div class="astro-bar">
+            <div class="astro-item">
+              <svg class="astro-icon" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M12 4v3M5.6 9.6l2.1 2.1M18.4 9.6l-2.1 2.1M4 17h16M8 17a4 4 0 0 1 8 0" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>
+                <path d="M12 10.5l-2 2M12 10.5l2 2" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+              <span class="astro-label">日出</span>
+              <span id="now-sunrise" class="astro-time">--:--</span>
+            </div>
+            <div class="astro-sep" aria-hidden="true"></div>
+            <div class="astro-item">
+              <svg class="astro-icon" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M12 11v-3M5.6 9.6l2.1 2.1M18.4 9.6l-2.1 2.1M4 17h16M8 17a4 4 0 0 1 8 0" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>
+                <path d="M12 13l-2-2M12 13l2-2" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+              <span class="astro-label">日落</span>
+              <span id="now-sunset" class="astro-time">--:--</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- 分頁 2：明天（24 小時逐 3 小時） -->
+        <div id="panel-tomorrow" class="tab-panel" hidden>
+          <div class="section-meta-row">
+            <span id="tomorrow-date-label" class="section-date">--</span>
+            <span class="section-astro">
+              日出 <strong id="tmr-sunrise">--:--</strong> · 日落 <strong id="tmr-sunset">--:--</strong>
+            </span>
+          </div>
+
+          <div class="forecast-table" role="table" aria-label="明天逐 3 小時預報">
+            <div class="ft-head" role="row">
+              <span role="columnheader">時間</span>
+              <span role="columnheader" class="ft-center">天氣</span>
+              <span role="columnheader" class="ft-center">實際 / 體感</span>
+              <span role="columnheader" class="ft-right">降雨</span>
+              <span role="columnheader" class="ft-right">風級</span>
+            </div>
+            <div id="tomorrow-list" class="ft-body"></div>
+          </div>
+        </div>
+
+        <!-- 分頁 3：未來三天（72 小時） -->
+        <div id="panel-three" class="tab-panel" hidden>
+          <div id="three-list" class="three-days-list"></div>
+        </div>
+
+        <!-- 資料更新時間（醒目但極簡，避免誤看快取舊資料） -->
+        <footer class="updated-footer">
+          <span id="updated-time">更新時間 --</span>
+        </footer>
+      </section>
+    </main>
+
+    <!-- 底部單手拇指切換分頁 -->
+    <nav class="bottom-nav" aria-label="時間範圍切換">
+      <button class="nav-tab is-active" type="button" data-tab="now" aria-selected="true">
+        <span>現在</span>
+      </button>
+      <button class="nav-tab" type="button" data-tab="tomorrow" aria-selected="false">
+        <span>明天</span>
+      </button>
+      <button class="nav-tab" type="button" data-tab="three" aria-selected="false">
+        <span>未來三天</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- 設定抽屜（儲存 API Key 到 localStorage） -->
+  <div id="settings-backdrop" class="modal-backdrop" hidden>
+    <div class="settings-sheet" role="dialog" aria-modal="true" aria-labelledby="settings-title">
+      <div class="sheet-handle" aria-hidden="true"></div>
+      <div class="sheet-header">
+        <h2 id="settings-title" class="sheet-title">API 金鑰設定</h2>
+        <button id="btn-close-settings" class="icon-btn" type="button" aria-label="關閉設定">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M18 6 6 18M6 6l12 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+          </svg>
+        </button>
+      </div>
+
+      <form id="settings-form" class="sheet-body" autocomplete="off">
+        <label class="field-group" for="input-cwa-key">
+          <span class="field-label">CWA 中央氣象署 API Key</span>
+          <input
+            id="input-cwa-key"
+            class="field-input"
+            type="password"
+            spellcheck="false"
+            placeholder="CWA-XXXXXXXX-XXXX-XXXX-XXXX-XXXXXXXXXXXX"
+          >
+          <a class="field-link" href="https://opendata.cwa.gov.tw/index" target="_blank" rel="noopener noreferrer">申請 CWA 金鑰 ↗</a>
+        </label>
+
+        <label class="field-group" for="input-moenv-key">
+          <span class="field-label">MOENV 環境部 API Key（AQI）</span>
+          <input
+            id="input-moenv-key"
+            class="field-input"
+            type="password"
+            spellcheck="false"
+            placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"
+          >
+          <a class="field-link" href="https://data.moenv.gov.tw/api-term" target="_blank" rel="noopener noreferrer">申請 MOENV 金鑰 ↗</a>
+        </label>
+
+        <p class="sheet-note">金鑰僅儲存在此裝置的瀏覽器 <code>localStorage</code>，不會上傳至 GitHub 或第三方伺服器。</p>
+
+        <div class="sheet-actions">
+          <button id="btn-clear-cache" class="secondary-btn" type="button">清除快取</button>
+          <button class="primary-btn" type="submit">儲存並更新</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script src="./js/data-taiwan.js"></script>
+  <script src="./js/api.js"></script>
+  <script src="./js/app.js"></script>
+</body>
+</html>
