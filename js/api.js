@@ -700,36 +700,73 @@ window.TW_API = (() => {
   }
 
   // ---------- MOENV AQI (aqx_p_432 v2) ----------
+  function pickField(obj, keys) {
+    if (!obj || typeof obj !== 'object') return undefined;
+    for (const k of keys) {
+      if (Object.prototype.hasOwnProperty.call(obj, k)) return obj[k];
+    }
+    const lowerMap = {};
+    for (const k of Object.keys(obj)) {
+      lowerMap[k.toLowerCase()] = obj[k];
+    }
+    for (const k of keys) {
+      const lk = k.toLowerCase();
+      if (Object.prototype.hasOwnProperty.call(lowerMap, lk)) return lowerMap[lk];
+    }
+    return undefined;
+  }
+
+  function extractAqiRecords(json) {
+    if (Array.isArray(json)) return json;
+    if (!json || typeof json !== 'object') return [];
+    const direct = json.records ?? json.Records ?? json.data ?? json.Data ?? json.items ?? json.Items;
+    if (Array.isArray(direct)) return direct;
+    for (const val of Object.values(json)) {
+      if (Array.isArray(val) && val.length > 0 && typeof val[0] === 'object') {
+        return val;
+      }
+    }
+    return [];
+  }
+
   async function getAqiStations(moenvKey, forceRefresh = false) {
-    if (!moenvKey) {
+    const cleanKey = String(moenvKey || '').trim();
+    if (!cleanKey) {
       return { stations: [], fetchedAt: null, fromCache: false, error: '未設定 MOENV 金鑰' };
     }
     const cached = readCache(STORAGE_KEYS.CACHE_AQI, TTL.AQI, forceRefresh);
     if (cached) return { stations: cached.data, fetchedAt: cached.ts, fromCache: true };
 
-    const url = `https://data.moenv.gov.tw/api/v2/aqx_p_432?language=zh&offset=0&limit=1000&format=json&api_key=${encodeURIComponent(moenvKey)}`;
+    const url = `https://data.moenv.gov.tw/api/v2/aqx_p_432?language=zh&offset=0&limit=1000&format=json&api_key=${encodeURIComponent(cleanKey)}`;
     try {
       const json = await fetchJson(url, '環境部 AQI');
-      const records = Array.isArray(json?.records) ? json.records : [];
+      const records = extractAqiRecords(json);
       if (!records.length) {
-        throw new Error('環境部 AQI 回傳空資料（可能超過額度或維護中）');
+        const shapeInfo = Array.isArray(json)
+          ? 'array(0)'
+          : (json && typeof json === 'object' ? `keys: ${Object.keys(json).slice(0, 5).join(', ')}` : typeof json);
+        throw new Error(`環境部 AQI 回傳空資料（${shapeInfo}）`);
       }
 
       const stations = [];
       for (const r of records) {
-        const lat = Number(r.latitude);
-        const lon = Number(r.longitude);
+        const lat = Number(pickField(r, ['latitude', 'Latitude']));
+        const lon = Number(pickField(r, ['longitude', 'Longitude']));
         if (!Number.isFinite(lat) || !Number.isFinite(lon)) continue;
-        const aqiVal = parseValidNumber(r.aqi);
+        const aqiVal = parseValidNumber(pickField(r, ['aqi', 'AQI']));
         stations.push({
-          site: String(r.sitename || '').trim(),
-          county: normalizeTW(r.county || ''),
+          site: String(pickField(r, ['sitename', 'SiteName']) || '').trim(),
+          county: normalizeTW(pickField(r, ['county', 'County']) || ''),
           lat,
           lon,
           aqi: aqiVal !== null && aqiVal >= 0 ? Math.round(aqiVal) : null,
-          status: String(r.status || '').trim(),
-          pubTime: String(r.publishtime || '').trim()
+          status: String(pickField(r, ['status', 'Status']) || '').trim(),
+          pubTime: String(pickField(r, ['publishtime', 'PublishTime']) || '').trim()
         });
+      }
+
+      if (!stations.length) {
+        throw new Error('環境部 AQI 無法解析測站座標');
       }
 
       const entry = writeCache(STORAGE_KEYS.CACHE_AQI, stations);
